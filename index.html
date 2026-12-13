@@ -157,6 +157,14 @@
     background:transparent; border:1.5px solid var(--accent); color:var(--accent);
   }
   .watch-empty{ display:block; width:112px; height:36px; visibility:hidden; }
+  .goal-row{
+    display:flex; flex-wrap:wrap; gap:8px;
+    padding-top:12px; border-top:1px solid var(--card-border);
+  }
+  .watch-goal{
+    width:auto; padding:8px 18px;
+    background:transparent; border:1.5px solid var(--accent2); color:var(--accent2);
+  }
   .state{ color:var(--muted); text-align:center; padding:60px 20px; font-size:14px; }
   footer.site-footer{
     max-width:720px; margin:40px auto 0; padding:24px 20px 48px;
@@ -227,8 +235,7 @@ const OPEN_MONTHS = 2;
 const SLOTS = [
   { key:'url',      label:'通常' },
   { key:'url360',   label:'360°' },
-  { key:'urlScore', label:'スコアカメラ' },
-  { key:'urlRev',   label:'逆アングル' }
+  { key:'urlScore', label:'スコアカメラ' }
 ];
 
 function escapeHtml(str){
@@ -276,10 +283,10 @@ function toMatches(rows){
       half: (r[4] || '').trim(),
       url360: (r[5] || '').trim(),
       urlScore: (r[6] || '').trim(),
-      urlRev: (r[7] || '').trim()
+      urlGoal: (r[7] || '').trim()
     };
   }).filter(function(m){
-    return m.team && (m.url || m.url360 || m.urlScore || m.urlRev);
+    return m.team && (m.url || m.url360 || m.urlScore || m.urlGoal);
   });
 }
 
@@ -288,12 +295,17 @@ function groupMatches(matches){
   matches.forEach(function(m){
     const key = m.team + '__' + m.opponent + '__' + m.date;
     if(!map.has(key)){
-      map.set(key, { team:m.team, opponent:m.opponent, date:m.date, halves:new Map() });
+      map.set(key, { team:m.team, opponent:m.opponent, date:m.date, halves:new Map(), goals:[] });
     }
     const g = map.get(key);
     const halfName = m.half || '動画';
+    // ゴール集は試合ごとに1枠（H列はどの行に書いてもよい）
+    if(m.urlGoal && !g.goals.some(x => x.url === m.urlGoal)){
+      g.goals.push({ url:m.urlGoal, half:halfName });
+    }
+    if(!(m.url || m.url360 || m.urlScore)) return;
     if(!g.halves.has(halfName)){
-      g.halves.set(halfName, { url:'', url360:'', urlScore:'', urlRev:'' });
+      g.halves.set(halfName, { url:'', url360:'', urlScore:'' });
     }
     const h = g.halves.get(halfName);
     SLOTS.forEach(function(s){
@@ -343,7 +355,18 @@ function cardHtml(g){
     + '<div class="meta">' + (escapeHtml(g.date) || '日付未記入') + '</div>'
     + '</div>'
     + '<div class="halves">' + rows + '</div>'
+    + goalHtml(g)
     + '</div>';
+}
+
+function goalHtml(g){
+  if(!g.goals.length) return '';
+  const many = g.goals.length > 1;
+  const btns = g.goals.map(function(x){
+    const label = many ? ('ゴール集（' + escapeHtml(x.half) + '）') : 'ゴール集';
+    return '<a class="watch watch-goal" href="' + escapeHtml(safeUrl(x.url)) + '" target="_blank" rel="noopener">⚽ ' + label + ' ▶</a>';
+  }).join('');
+  return '<div class="goal-row">' + btns + '</div>';
 }
 
 function parseDate(str){
