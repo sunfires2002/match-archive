@@ -165,6 +165,10 @@
     width:auto; padding:8px 18px;
     background:transparent; border:1.5px solid var(--accent2); color:var(--accent2);
   }
+  .watch-board{
+    width:auto; padding:8px 18px;
+    background:transparent; border:1.5px solid var(--text); color:var(--text);
+  }
   .state{ color:var(--muted); text-align:center; padding:60px 20px; font-size:14px; }
   footer.site-footer{
     max-width:720px; margin:40px auto 0; padding:24px 20px 48px;
@@ -283,10 +287,11 @@ function toMatches(rows){
       half: (r[4] || '').trim(),
       url360: (r[5] || '').trim(),
       urlScore: (r[6] || '').trim(),
-      urlGoal: (r[7] || '').trim()
+      urlGoal: (r[7] || '').trim(),
+      urlBoard: (r[8] || '').trim()
     };
   }).filter(function(m){
-    return m.team && (m.url || m.url360 || m.urlScore || m.urlGoal);
+    return m.team && (m.url || m.url360 || m.urlScore || m.urlGoal || m.urlBoard);
   });
 }
 
@@ -295,13 +300,17 @@ function groupMatches(matches){
   matches.forEach(function(m){
     const key = m.team + '__' + m.opponent + '__' + m.date;
     if(!map.has(key)){
-      map.set(key, { team:m.team, opponent:m.opponent, date:m.date, halves:new Map(), goals:[] });
+      map.set(key, { team:m.team, opponent:m.opponent, date:m.date, halves:new Map(), goals:[], boards:[] });
     }
     const g = map.get(key);
     const halfName = m.half || '動画';
     // ゴール集は試合ごとに1枠（H列はどの行に書いてもよい）
     if(m.urlGoal && !g.goals.some(x => x.url === m.urlGoal)){
       g.goals.push({ url:m.urlGoal, half:halfName });
+    }
+    // スコア画面の画像も試合ごとに1枠（I列はどの行に書いてもよい）
+    if(m.urlBoard && !g.boards.some(x => x.url === m.urlBoard)){
+      g.boards.push({ url:m.urlBoard, half:halfName });
     }
     if(!(m.url || m.url360 || m.urlScore)) return;
     if(!g.halves.has(halfName)){
@@ -360,13 +369,17 @@ function cardHtml(g){
 }
 
 function goalHtml(g){
-  if(!g.goals.length) return '';
-  const many = g.goals.length > 1;
-  const btns = g.goals.map(function(x){
-    const label = many ? ('ゴール集（' + escapeHtml(x.half) + '）') : 'ゴール集';
-    return '<a class="watch watch-goal" href="' + escapeHtml(safeUrl(x.url)) + '" target="_blank" rel="noopener">⚽ ' + label + ' ▶</a>';
+  const btns = extraHtml(g.goals, 'ゴール集', '⚽', 'watch-goal')
+    + extraHtml(g.boards, 'スコア', '📋', 'watch-board');
+  return btns ? '<div class="goal-row">' + btns + '</div>' : '';
+}
+
+function extraHtml(items, name, icon, cls){
+  const many = items.length > 1;
+  return items.map(function(x){
+    const label = many ? (name + '（' + escapeHtml(x.half) + '）') : name;
+    return '<a class="watch ' + cls + '" href="' + escapeHtml(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + icon + ' ' + label + ' ▶</a>';
   }).join('');
-  return '<div class="goal-row">' + btns + '</div>';
 }
 
 function parseDate(str){
